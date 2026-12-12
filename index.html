@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101522">
+  <title>餐食規劃與記帳月曆 | Meal Planner</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <div class="app-container">
+    <main class="calendar-section">
+      <header class="calendar-header">
+        <div class="month-nav">
+          <button id="prev-month-btn" class="nav-btn" type="button" aria-label="上個月">&#9664;</button>
+          <h1 id="current-month-label">載入中…</h1>
+          <button id="next-month-btn" class="nav-btn" type="button" aria-label="下個月">&#9654;</button>
+        </div>
+        <div class="header-actions">
+          <span id="sync-status" class="sync-badge">載入本機資料…</span>
+          <button id="auto-plan-modal-btn" class="primary-btn" type="button">✨ 自動排餐</button>
+          <button id="clear-month-btn" class="danger-outline-btn" type="button">清空本月</button>
+        </div>
+      </header>
+      <div class="weekdays-row" aria-hidden="true">
+        <div>週日</div>
+        <div>週一</div>
+        <div>週二</div>
+        <div>週三</div>
+        <div>週四</div>
+        <div>週五</div>
+        <div>週六</div>
+      </div>
+      <div id="calendar-grid" class="calendar-grid" aria-label="每月餐食規劃月曆"></div>
+    </main>
+
+    <aside class="sidebar-section">
+      <section class="summary-card">
+        <div class="summary-title">當月累計花費</div>
+        <div class="summary-amount">$ <span id="monthly-total-cost">0</span></div>
+        <div class="summary-sub">平均每日花費：$ <span id="daily-avg-cost">0</span></div>
+      </section>
+      <section class="menu-library">
+        <div class="library-header">
+          <h2>🍱 餐廳與餐點庫</h2>
+          <div class="library-btns">
+            <button id="add-restaurant-btn" class="small-btn" type="button">+ 餐廳</button>
+            <button id="add-meal-btn" class="small-btn accent" type="button">+ 餐點</button>
+          </div>
+        </div>
+        <p class="drag-hint">拖曳餐點至左側時段；拖曳已安排餐點可移動，拖出月曆可刪除。</p>
+        <div id="restaurant-list" class="restaurant-list"></div>
+      </section>
+    </aside>
+  </div>
+
+  <div id="day-info-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-date-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modal-date-title">當日飲食統計</h3>
+        <button class="close-modal-btn" type="button" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="day-stats-grid">
+          <div class="stat-box"><span class="stat-label">當日總花費</span><span class="stat-val price">$ <span
+                id="modal-day-cost">0</span></span></div>
+          <div class="stat-box"><span class="stat-label">攝入總熱量</span><span class="stat-val cal"><span
+                id="modal-day-cal">0</span> kcal</span></div>
+        </div>
+        <div id="modal-day-breakdown" class="day-breakdown"></div>
+        <div class="form-group">
+          <label for="day-note-input">📝 當日備註</label>
+          <textarea id="day-note-input" rows="3" placeholder="記錄飲食、聚餐或其他備註…"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer"><button id="save-note-btn" class="primary-btn" type="button">儲存備註</button></div>
+    </div>
+  </div>
+
+  <div id="add-restaurant-modal" class="modal hidden" role="dialog" aria-modal="true"
+    aria-labelledby="add-restaurant-title">
+    <div class="modal-content small">
+      <div class="modal-header">
+        <h3 id="add-restaurant-title">新增餐廳集合</h3><button class="close-modal-btn" type="button"
+          aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group"><label for="new-restaurant-name">餐廳名稱</label><input type="text" id="new-restaurant-name"
+            maxlength="50" placeholder="例如：水木餐廳、小吃部"></div>
+      </div>
+      <div class="modal-footer"><button id="confirm-add-restaurant-btn" class="primary-btn" type="button">建立餐廳</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="add-meal-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="add-meal-title">
+    <div class="modal-content small">
+      <div class="modal-header">
+        <h3 id="add-meal-title">新增餐點方塊</h3><button class="close-modal-btn" type="button"
+          aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group"><label for="new-meal-restaurant">所屬餐廳</label><select id="new-meal-restaurant"></select>
+        </div>
+        <div class="form-group"><label for="new-meal-name">餐點名稱</label><input type="text" id="new-meal-name"
+            maxlength="60" placeholder="例如：雞腿便當"></div>
+        <div class="form-row">
+          <div class="form-group"><label for="new-meal-price">價格（元）</label><input type="number" id="new-meal-price"
+              min="0" step="1" value="65"></div>
+          <div class="form-group"><label for="new-meal-cal">熱量（kcal）</label><input type="number" id="new-meal-cal"
+              min="0" step="1" value="450"></div>
+        </div>
+        <div class="form-group"><label for="new-meal-type">適合時段屬性</label>
+          <select id="new-meal-type">
+            <option value="all">都可（早／午／晚／額外）</option>
+            <option value="breakfast">僅限早餐</option>
+            <option value="main">午晚餐（正餐）</option>
+            <option value="extra">額外（點心／飲料／宵夜）</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer"><button id="confirm-add-meal-btn" class="primary-btn" type="button">新增方塊</button></div>
+    </div>
+  </div>
+
+  <div id="auto-plan-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="auto-plan-title">
+    <div class="modal-content small">
+      <div class="modal-header">
+        <h3 id="auto-plan-title">✨ 預算內自動排餐</h3><button class="close-modal-btn" type="button"
+          aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">系統會依照餐點適用時段，安排本月早餐、午餐與晚餐，並先檢查最低可能花費，避免排出超過預算的結果。</p>
+        <div class="form-group"><label for="monthly-budget-input">本月餐費預算上限（元）</label><input type="number"
+            id="monthly-budget-input" min="1" step="100" value="6000"></div>
+        <div class="form-group checkbox-group"><input type="checkbox" id="overwrite-existing-check"><label
+            for="overwrite-existing-check">覆蓋目前早餐、午餐與晚餐的第一格（未勾選則只填空白第一格）</label></div>
+      </div>
+      <div class="modal-footer"><button id="run-auto-plan-btn" class="primary-btn" type="button">開始智慧排餐</button></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script type="module">
+    const env = window.ENV || {};
+    const firebaseConfig = {
+      apiKey: env.FIREBASE_API_KEY,
+      authDomain: env.FIREBASE_AUTH_DOMAIN,
+      databaseURL: env.FIREBASE_DATABASE_URL,
+      projectId: env.FIREBASE_PROJECT_ID,
+      storageBucket: env.FIREBASE_STORAGE_BUCKET,
+      messagingSenderId: env.FIREBASE_MESSAGING_SENDER_ID,
+      appId: env.FIREBASE_APP_ID,
+      measurementId: env.FIREBASE_MEASUREMENT_ID
+    };
+
+    const hasFirebaseConfig = Boolean(
+      firebaseConfig.apiKey &&
+      firebaseConfig.databaseURL &&
+      firebaseConfig.projectId &&
+      firebaseConfig.appId
+    );
+
+    if (hasFirebaseConfig) {
+      try {
+        const [
+          { initializeApp },
+          { getDatabase, ref, get, set }
+        ] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/12.11.0/firebase-database.js")
+        ]);
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // 不使用 Authentication；資料由目前的公開測試規則授權。
+        window.mealPlannerFirebase = {
+          db,
+          sdk: { ref, get, set }
+        };
+      } catch (error) {
+        console.error("Firebase SDK 初始化失敗，將改用本機模式：", error);
+        window.mealPlannerFirebase = null;
+      }
+    } else {
+      console.warn("未偵測到完整的 Firebase 設定（window.ENV），將改用本機模式。");
+      window.mealPlannerFirebase = null;
+    }
+
+    // 不論 Firebase 是否成功載入，都啟動主程式。
+    await import("./script.js");
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,13 @@
+# 敏感設定與環境變數檔案（絕對不可上傳至 GitHub）
+config.js
+.env
+.env.*
+!.env.example
+
+# 系統與編輯器暫存檔
+.DS_Store
+Thumbs.db
+
+# Vercel build output
+dist
+node_modules
