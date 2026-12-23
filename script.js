@@ -1,7 +1,44 @@
 /* 餐食規劃與記帳月曆：本機優先，Firebase Realtime Database 可用時同步。 */
 const LOCAL_STORAGE_KEY = "meal_planner_data_v2";
 const LEGACY_STORAGE_KEY = "meal_planner_data";
-const RTDB_ROOT_PATH = window.ENV?.RTDB_ROOT_PATH || "meal_planner_users/demo_user";
+const USER_ID_STORAGE_KEY = "meal_planner_user_id";
+
+function generateUserId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `u_${crypto.randomUUID().replace(/-/g, "")}`;
+  }
+  const randomPart = Math.random().toString(36).slice(2, 12);
+  return `u_${Date.now().toString(36)}_${randomPart}`;
+}
+
+function getOrCreateUserId() {
+  try {
+    const existing = localStorage.getItem(USER_ID_STORAGE_KEY);
+    if (existing && /^[a-zA-Z0-9_-]{6,80}$/.test(existing)) {
+      return existing;
+    }
+    const created = generateUserId();
+    localStorage.setItem(USER_ID_STORAGE_KEY, created);
+    return created;
+  } catch (error) {
+    console.warn("無法存取使用者 ID，改用本次工作階段 ID：", error);
+    return generateUserId();
+  }
+}
+
+function resolveBaseRtdbPath() {
+  const raw = String(window.ENV?.RTDB_ROOT_PATH || "meal_planner_users/demo_user")
+    .trim()
+    .replace(/^\/+|\/+$/g, "");
+  if (!raw) return "meal_planner_users";
+  if (raw.endsWith("/demo_user")) {
+    return raw.slice(0, -"/demo_user".length) || "meal_planner_users";
+  }
+  return raw;
+}
+
+const CURRENT_USER_ID = getOrCreateUserId();
+const RTDB_ROOT_PATH = `${resolveBaseRtdbPath()}/${CURRENT_USER_ID}`;
 
 const firebaseBridge = window.mealPlannerFirebase || null;
 const firebaseDb = firebaseBridge?.db || null;
@@ -94,6 +131,41 @@ function normalizeRestaurants(restaurants) {
     meals: Array.isArray(restaurant.meals) ? restaurant.meals.map(normalizeMeal).filter(Boolean) : []
   }));
 }
+// 比對 id 合併預設餐廳與餐點：只補上缺少的新項目，不覆蓋使用者既有修改與自訂項目。
+function mergeDefaultRestaurants(restaurants) {
+  const merged = cloneData(restaurants);
+  const restaurantById = new Map(merged.map((restaurant) => [restaurant.id, restaurant]));
+  let changed = false;
+
+  for (const defaultRestaurant of defaultRestaurants) {
+    const existing = restaurantById.get(defaultRestaurant.id);
+    if (!existing) {
+      const normalized = {
+        id: String(defaultRestaurant.id),
+        name: String(defaultRestaurant.name || "未命名餐廳"),
+        meals: Array.isArray(defaultRestaurant.meals)
+          ? defaultRestaurant.meals.map(normalizeMeal).filter(Boolean)
+          : []
+      };
+      merged.push(normalized);
+      restaurantById.set(normalized.id, normalized);
+      changed = true;
+      continue;
+    }
+
+    if (!Array.isArray(existing.meals)) existing.meals = [];
+    const existingMealIds = new Set(existing.meals.map((meal) => meal.id));
+    for (const defaultMeal of defaultRestaurant.meals || []) {
+      const normalizedMeal = normalizeMeal(defaultMeal);
+      if (!normalizedMeal || existingMealIds.has(normalizedMeal.id)) continue;
+      existing.meals.push(normalizedMeal);
+      existingMealIds.add(normalizedMeal.id);
+      changed = true;
+    }
+  }
+
+  return { restaurants: merged, changed };
+}
 function normalizeSchedules(schedules) {
   if (!schedules || typeof schedules !== "object" || Array.isArray(schedules)) return {};
   const normalized = {};
@@ -136,6 +208,7 @@ function setSyncStatus(message, mode = "local") {
   const badge = byId("sync-status");
   badge.textContent = message;
   badge.className = `sync-badge ${mode}`;
+  badge.title = `目前專屬儲存路徑：${RTDB_ROOT_PATH}`;
 }
 function showToast(message) {
   const toast = byId("toast");
@@ -151,8 +224,10 @@ function loadLocalData() {
     const saved = localStorage.getItem(LOCAL_STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      state.restaurants = normalizeRestaurants(parsed.restaurants);
+      const { restaurants, changed } = mergeDefaultRestaurants(normalizeRestaurants(parsed.restaurants));
+      state.restaurants = restaurants;
       state.schedules = normalizeSchedules(parsed.schedules);
+      if (changed) persistLocalData();
       return;
     }
   } catch (error) {
@@ -249,18 +324,22 @@ async function connectFirebase() {
     // 不用較舊的雲端資料覆蓋使用者剛做的修改。
     if (attemptId !== firebaseAttemptId) return;
 
+    let cloudNeedsUpdate = !snapshot.exists() || localEditVersion !== editVersionAtStart;
+
     if (snapshot.exists() && localEditVersion === editVersionAtStart) {
       const remote = snapshot.val() || {};
-      state.restaurants = normalizeRestaurants(remote.restaurants);
+      const { restaurants, changed } = mergeDefaultRestaurants(normalizeRestaurants(remote.restaurants));
+      state.restaurants = restaurants;
       state.schedules = normalizeSchedules(remote.schedules);
+      if (changed) cloudNeedsUpdate = true;
       persistLocalData();
       renderSidebar();
       renderCalendar();
     }
 
-    // 首次使用、雲端節點不存在，或連線期間本機已被修改時，
-    // 將目前資料寫入 Realtime Database。
-    if (!snapshot.exists() || localEditVersion !== editVersionAtStart) {
+    // 首次使用、雲端節點不存在、補入新版預設餐點，或連線期間本機已被修改時，
+    // 將目前資料寫入該使用者的專屬 Realtime Database 節點。
+    if (cloudNeedsUpdate) {
       await rtdbSdk.set(targetRef, {
         restaurants: state.restaurants,
         schedules: state.schedules,
