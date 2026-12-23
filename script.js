@@ -60,25 +60,23 @@ const TYPE_LABELS = {
 
 const defaultRestaurants = [
   {
-    id: "rest_1", name: "水木學生餐廳", meals: [
-      { id: "m_101", name: "總匯三明治＋紅茶", price: 55, calories: 420, type: "breakfast" },
-      { id: "m_102", name: "起司蛋餅", price: 40, calories: 310, type: "breakfast" },
-      { id: "m_103", name: "雞腿便當（三樣菜）", price: 95, calories: 780, type: "main" },
-      { id: "m_104", name: "招牌滷肉飯＋貢丸湯", price: 75, calories: 650, type: "main" }
+    id: "rest_1", name: "比司多", meals: [
+      { id: "m_101", name: "巧克力薄片", price: 20, calories: 220, type: "breakfast" },
+      { id: "m_102", name: "薯餅", price: 20, calories: 310, type: "breakfast" },
     ]
   },
   {
-    id: "rest_2", name: "小吃部／連鎖快餐", meals: [
-      { id: "m_201", name: "豚骨拉麵", price: 130, calories: 720, type: "main" },
-      { id: "m_202", name: "鍋貼 10 顆＋酸辣湯", price: 90, calories: 690, type: "all" },
-      { id: "m_203", name: "麥香雞套餐", price: 115, calories: 810, type: "all" }
+    id: "rest_2", name: "牛肉先生", meals: [
+      { id: "m_201", name: "牛丼", price: 80, calories: 600, type: "main" },
+      { id: "m_202", name: "牛丼加飯", price: 85, calories: 650, type: "main" },
+      { id: "m_203", name: "豚丼", price: 70, calories: 580, type: "main" }
     ]
   },
   {
-    id: "rest_3", name: "校園超商與飲料店", meals: [
-      { id: "m_301", name: "御飯糰＋無糖豆漿", price: 58, calories: 340, type: "breakfast" },
-      { id: "m_302", name: "珍珠奶茶（微糖）", price: 55, calories: 410, type: "extra" },
-      { id: "m_303", name: "鹽酥雞拼盤", price: 85, calories: 580, type: "extra" }
+    id: "rest_3", name: "全家/7-11", meals: [
+      { id: "m_301", name: "克林姆麵包+富維它牛乳", price: 49, calories: 360, type: "breakfast" },
+      { id: "m_302", name: "滑蛋嫩雞親子丼", price: 76, calories: 570, type: "all" },
+      { id: "m_303", name: "佛蒙特咖哩飯", price: 76, calories: 580, type: "all" }
     ]
   }
 ];
